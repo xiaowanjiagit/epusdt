@@ -25,6 +25,8 @@ cd "$(git rev-parse --show-toplevel)"
 tag="$(git rev-parse --short=12 HEAD)"
 # 只取最近的 tag（上游的 v2.x.y），作为镜像里的版本号（与上游 Release 一样带 v 前缀）
 version="$(git describe --tags --abbrev=0)"
+# 用提交时间而非当前时间：同一提交重跑时构建参数不变，才能命中缓存，不用重新下载依赖
+build_date="$(TZ=UTC git show -s --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ HEAD)"
 
 if ! git diff --quiet HEAD --; then
   printf '[WARN] 工作区有未提交的改动，镜像只包含 HEAD（%s）的内容\n' "$tag" >&2
@@ -57,7 +59,7 @@ for entry in "${COMPONENTS[@]}"; do
     --platform "$PLATFORM" \
     --build-arg BUILD_VERSION="$version" \
     --build-arg BUILD_COMMIT="$tag" \
-    --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --build-arg BUILD_DATE="$build_date" \
     --build-arg GOPROXY="$GOPROXY" \
     "${tags[@]}" \
     -
