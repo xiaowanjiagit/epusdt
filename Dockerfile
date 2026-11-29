@@ -2,6 +2,8 @@ FROM golang:alpine AS builder
 
 RUN apk add --no-cache --update git build-base
 ENV CGO_ENABLED=0
+# 留空时 go 用默认代理（与上游行为一致）；发布脚本传国内镜像，避免经本机代理下载
+ARG GOPROXY
 
 WORKDIR /app
 

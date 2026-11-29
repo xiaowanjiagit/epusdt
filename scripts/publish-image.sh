@@ -4,6 +4,7 @@
 # 用法：scripts/publish-image.sh   （先 docker login 一次推送地址）
 #   REGISTRY   推送地址，默认 registry-direct.5191ai.com（不经 Cloudflare，大的镜像层也推得上去）
 #   PLATFORM   目标平台，默认 linux/amd64
+#   GOPROXY    构建时下载 Go 依赖的地址，默认 https://goproxy.cn,direct
 #
 # 构建的是当前 HEAD 提交（git archive 导出），未提交的改动不会进入镜像。
 # 每次都推 <12位提交号> 标签；只有 HEAD 已在 origin/main 上时才同时推 latest，
@@ -13,6 +14,8 @@ set -Eeuo pipefail
 
 REGISTRY="${REGISTRY:-registry-direct.5191ai.com}"
 PLATFORM="${PLATFORM:-linux/amd64}"
+# Go 依赖从国内镜像下载，不走本机代理
+GOPROXY="${GOPROXY:-https://goproxy.cn,direct}"
 readonly PROJECT="epusdt"
 # 组件名:构建目录（相对仓库根目录），镜像名为 <项目代号>-<组件名>
 readonly COMPONENTS=("app:.")
@@ -55,6 +58,7 @@ for entry in "${COMPONENTS[@]}"; do
     --build-arg BUILD_VERSION="$version" \
     --build-arg BUILD_COMMIT="$tag" \
     --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --build-arg GOPROXY="$GOPROXY" \
     "${tags[@]}" \
     -
   images+=("$image")
