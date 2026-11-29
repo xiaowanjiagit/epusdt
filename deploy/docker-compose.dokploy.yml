@@ -39,7 +39,8 @@ networks:
   dokploy-network:
     external: true
 
-# 卷里是数据库、钱包配置和 .env。首次部署后用 `docker volume ls` 查到实际卷名，
-# 再改成 external + name 写死（同 cdkshop），以后改项目名或 App Name 才不会换成空卷。
+# 卷里是数据库、钱包配置和 .env。卷名写死（沿用 Dokploy App Name 的命名），
+# 以后改项目名或 App Name 也不会换成空卷；首次部署由 compose 自动创建。
 volumes:
   runtime:
+    name: epusdt-gateway-mmj2uc_runtime
