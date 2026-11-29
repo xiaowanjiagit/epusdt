@@ -1,0 +1,45 @@
+# Dokploy 上 epusdt 的部署文件，原样粘贴进 Dokploy Compose 的 Raw 来源（做法同 cdkshop）。
+# 必须自包含：不写 build / extends，不挂载仓库里的文件。镜像由 scripts/publish-image.sh 在本机构建推送，
+# 发版只改 Dokploy Environment 里的 IMAGE_TAG。改了这个文件要重新粘贴进 Dokploy 并逐字核对。
+#
+# Environment 需要：IMAGE_TAG、EPUSDT_DOMAIN（如 pay.5191ai.com）、HTTP_TRUSTED_PROXIES。
+# 首次部署后打开 https://<EPUSDT_DOMAIN> 走安装向导，配置写进卷里的 /app/runtime/.env，重启不会丢。
+# 链上扫描用 epusdt 内置的 ChainScanner（CHAINSCANNER_URL 留空），不单独起 scanner 容器。
+services:
+  epusdt:
+    image: ${IMAGE_REGISTRY:-registry.5191ai.com}/epusdt-app:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      EPUSDT_CONFIG: /app/runtime/.env
+      APP_URI: https://${EPUSDT_DOMAIN:?Set EPUSDT_DOMAIN}
+      HTTP_LISTEN: 0.0.0.0:8000
+      HTTP_TRUSTED_PROXIES: ${HTTP_TRUSTED_PROXIES:?Set the trusted Traefik addresses}
+    volumes:
+      - runtime:/app/runtime
+    networks:
+      - dokploy-network
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.routers.epusdt-web.rule=Host(`${EPUSDT_DOMAIN}`)
+      - traefik.http.routers.epusdt-web.entrypoints=web
+      - traefik.http.routers.epusdt-web.middlewares=redirect-to-https@file
+      - traefik.http.routers.epusdt-web.service=epusdt-web
+      - traefik.http.services.epusdt-web.loadbalancer.server.port=8000
+      - traefik.http.routers.epusdt-websecure.rule=Host(`${EPUSDT_DOMAIN}`)
+      - traefik.http.routers.epusdt-websecure.entrypoints=websecure
+      - traefik.http.routers.epusdt-websecure.tls.certresolver=letsencrypt
+      - traefik.http.routers.epusdt-websecure.service=epusdt-websecure
+      - traefik.http.services.epusdt-websecure.loadbalancer.server.port=8000
+
+networks:
+  dokploy-network:
+    external: true
+
+# 卷里是数据库、钱包配置和 .env。首次部署后用 `docker volume ls` 查到实际卷名，
+# 再改成 external + name 写死（同 cdkshop），以后改项目名或 App Name 才不会换成空卷。
+volumes:
+  runtime:
